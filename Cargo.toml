@@ -27,6 +27,9 @@ alloc = ["esp-idf-hal/alloc", "embedded-svc/alloc", "uncased/alloc"]
 nightly = ["embedded-svc/nightly", "esp-idf-hal/nightly"]
 experimental = ["embedded-svc/experimental", "esp-idf-hal/experimental"]
 
+# Enable eth module for external/raw MAC+PHY drivers (e.g., W6100)
+eth_raw = []
+
 # Propagated esp-idf-hal features
 critical-section = ["esp-idf-hal/critical-section"]
 wake-from-isr = ["esp-idf-hal/wake-from-isr"]

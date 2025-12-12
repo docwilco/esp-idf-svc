@@ -267,6 +267,12 @@ pub struct RmiiEth;
 
 pub struct OpenEth;
 
+/// Marker type for Ethernet drivers created from raw MAC/PHY pointers.
+///
+/// This is used when the MAC and PHY are created externally (e.g., by a C driver)
+/// and we want to wrap them in an `EthDriver` for use with the Rust ecosystem.
+pub struct RawEth;
+
 pub struct SpiEth<T> {
     _driver: T,
     device: Option<spi_device_handle_t>,
@@ -503,6 +509,46 @@ impl<'d> EthDriver<'d, OpenEth> {
         )?;
 
         Ok(eth)
+    }
+}
+
+impl<'d> EthDriver<'d, RawEth> {
+    /// Create an `EthDriver` from raw MAC and PHY pointers.
+    ///
+    /// This is useful when the MAC and PHY instances are created by external C code
+    /// (e.g., a custom SPI Ethernet driver like W6100) and you want to use them
+    /// with the esp-idf-svc Rust ecosystem.
+    ///
+    /// # Safety
+    ///
+    /// - `mac` must be a valid pointer to an initialized `esp_eth_mac_t` instance
+    /// - `phy` must be a valid pointer to an initialized `esp_eth_phy_t` instance
+    /// - The MAC and PHY must remain valid for the lifetime of this driver
+    /// - The caller must not use these pointers after passing them to this function,
+    ///   as this driver takes ownership and will manage their lifecycle
+    /// - The driver will call `esp_eth_driver_install` internally
+    pub unsafe fn new_raw(
+        mac: *mut esp_eth_mac_t,
+        phy: *mut esp_eth_phy_t,
+        sysloop: EspSystemEventLoop,
+    ) -> Result<Self, EspError> {
+        Self::wrap_raw(mac, phy, None, sysloop)
+    }
+
+    /// Create an `EthDriver` from raw MAC and PHY pointers with a custom MAC address.
+    ///
+    /// Same as [`new_raw`](Self::new_raw) but allows setting a custom MAC address.
+    ///
+    /// # Safety
+    ///
+    /// Same safety requirements as [`new_raw`](Self::new_raw).
+    pub unsafe fn wrap_raw(
+        mac: *mut esp_eth_mac_t,
+        phy: *mut esp_eth_phy_t,
+        mac_addr: Option<&[u8; 6]>,
+        sysloop: EspSystemEventLoop,
+    ) -> Result<Self, EspError> {
+        Self::init(mac, phy, mac_addr, RawEth, sysloop)
     }
 }
 
