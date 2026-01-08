@@ -46,7 +46,9 @@ pub mod espnow;
     any(
         esp_idf_eth_spi_ethernet_dm9051,
         esp_idf_eth_spi_ethernet_w5500,
-        esp_idf_eth_spi_ethernet_ksz8851snl
+        esp_idf_eth_spi_ethernet_ksz8851snl,
+        esp_idf_comp_w6100_enabled,
+        esp_idf_comp_espressif__w6100_enabled
     ),
     esp_idf_eth_use_openeth
 ))]

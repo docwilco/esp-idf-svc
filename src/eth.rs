@@ -14,14 +14,18 @@ use embedded_svc::eth::*;
     any(
         esp_idf_eth_spi_ethernet_dm9051,
         esp_idf_eth_spi_ethernet_w5500,
-        esp_idf_eth_spi_ethernet_ksz8851snl
+        esp_idf_eth_spi_ethernet_ksz8851snl,
+        esp_idf_comp_w6100_enabled,
+        esp_idf_comp_espressif__w6100_enabled
     )
 ))]
 use crate::hal::gpio;
 #[cfg(any(
     esp_idf_eth_spi_ethernet_dm9051,
     esp_idf_eth_spi_ethernet_w5500,
-    esp_idf_eth_spi_ethernet_ksz8851snl
+    esp_idf_eth_spi_ethernet_ksz8851snl,
+    esp_idf_comp_w6100_enabled,
+    esp_idf_comp_espressif__w6100_enabled
 ))]
 use crate::hal::{spi, units::Hertz};
 
@@ -88,7 +92,9 @@ impl RmiiClockConfig<'_> {
 #[cfg(any(
     esp_idf_eth_spi_ethernet_dm9051,
     esp_idf_eth_spi_ethernet_w5500,
-    esp_idf_eth_spi_ethernet_ksz8851snl
+    esp_idf_eth_spi_ethernet_ksz8851snl,
+    esp_idf_comp_w6100_enabled,
+    esp_idf_comp_espressif__w6100_enabled
 ))]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum SpiEthChipset {
@@ -96,6 +102,8 @@ pub enum SpiEthChipset {
     DM9051,
     #[cfg(esp_idf_eth_spi_ethernet_w5500)]
     W5500,
+    #[cfg(any(esp_idf_comp_w6100_enabled, esp_idf_comp_espressif__w6100_enabled))]
+    W6100,
     #[cfg(esp_idf_eth_spi_ethernet_ksz8851snl)]
     KSZ8851SNL,
 }
@@ -118,7 +126,9 @@ pub enum SpiEthChipset {
 #[cfg(any(
     esp_idf_eth_spi_ethernet_dm9051,
     esp_idf_eth_spi_ethernet_w5500,
-    esp_idf_eth_spi_ethernet_ksz8851snl
+    esp_idf_eth_spi_ethernet_ksz8851snl,
+    esp_idf_comp_w6100_enabled,
+    esp_idf_comp_espressif__w6100_enabled
 ))]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub struct SpiEventSource<'d> {
@@ -144,7 +154,9 @@ pub struct SpiEventSource<'d> {
 #[cfg(any(
     esp_idf_eth_spi_ethernet_dm9051,
     esp_idf_eth_spi_ethernet_w5500,
-    esp_idf_eth_spi_ethernet_ksz8851snl
+    esp_idf_eth_spi_ethernet_ksz8851snl,
+    esp_idf_comp_w6100_enabled,
+    esp_idf_comp_espressif__w6100_enabled
 ))]
 impl<'d> SpiEventSource<'d> {
     /// Instead of getting informed by an interrupt pin about updates/changes from the emac, the
@@ -481,7 +493,9 @@ impl<'d> EthDriver<'d, OpenEth> {
 #[cfg(any(
     esp_idf_eth_spi_ethernet_dm9051,
     esp_idf_eth_spi_ethernet_w5500,
-    esp_idf_eth_spi_ethernet_ksz8851snl
+    esp_idf_eth_spi_ethernet_ksz8851snl,
+    esp_idf_comp_w6100_enabled,
+    esp_idf_comp_espressif__w6100_enabled
 ))]
 impl<'d, T> EthDriver<'d, SpiEth<T>>
 where
@@ -721,6 +735,27 @@ where
 
                 let mac = unsafe { esp_eth_mac_new_w5500(&w5500_cfg, &mac_cfg) };
                 let phy = unsafe { esp_eth_phy_new_w5500(&phy_cfg) };
+
+                (mac, phy, spi_handle)
+            }
+            #[cfg(any(esp_idf_comp_w6100_enabled, esp_idf_comp_espressif__w6100_enabled))]
+            SpiEthChipset::W6100 => {
+                // W6100 uses same SPI config as W5500: 16 command bits, 8 address bits
+                let spi_devcfg = Self::get_spi_conf(cs, 16, 8, baudrate);
+
+                let spi_handle = None;
+
+                let w6100_cfg = eth_w6100_config_t {
+                    spi_host_id: host,
+                    spi_devcfg: &spi_devcfg as *const _ as *mut _,
+                    int_gpio_num,
+                    poll_period_ms,
+                    custom_spi_driver: eth_spi_custom_driver_config_t::default(),
+                    rx_buffer_size: 0, // Use chip's full RX buffer (16KB)
+                };
+
+                let mac = unsafe { esp_eth_mac_new_w6100(&w6100_cfg, &mac_cfg) };
+                let phy = unsafe { esp_eth_phy_new_w6100(&phy_cfg) };
 
                 (mac, phy, spi_handle)
             }
